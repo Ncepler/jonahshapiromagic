@@ -7,19 +7,75 @@
 // untouched) as a full-screen, non-scrollable cover so there is no way to
 // see or reach the real site while this is up.
 //
-// To go live again: delete this file and remove the two lines in
-// app/layout.tsx that import and render it. That's the entire rollback.
+// Typing the word "magic" anywhere on the page (no textbox, nothing to
+// click) takes the wall down. There's no visible input: an invisible
+// buffer just watches keystrokes and clears itself every 5 seconds, so
+// "magic" has to be typed within one 5-second window to register. Once
+// it's been typed, the wall stays down on this browser (remembered in
+// localStorage) until this file is removed for real.
+//
+// To go live again for everyone: delete this file and remove the two
+// lines in app/layout.tsx that import and render it. That's the entire
+// rollback.
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 const BG = "#0a0505"; // same base background as the live site
 const TEXT = "#f0e6d2"; // same warm parchment text color
 const TEXT_MUTED = "#8a7a6a";
 const ACCENT = "#c9a961"; // same muted antique gold accent
 
+const MAGIC_WORD = "magic";
+const BUFFER_CLEAR_MS = 5000;
+const STORAGE_KEY = "wall-down";
+
 export default function UnderConstructionOverlay() {
+  const [down, setDown] = useState(false);
+
+  // See if a previous visit already said the magic word.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(STORAGE_KEY) === "1") setDown(true);
+    } catch {
+      // localStorage unavailable (private mode, etc.) — just stay up.
+    }
+  }, []);
+
+  // Invisible, un-clickable "textbox": a buffer of recently typed
+  // characters that nobody can see or focus, watching for "magic".
+  useEffect(() => {
+    if (down) return;
+
+    let buffer = "";
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key.length !== 1) return; // ignore Shift, Enter, arrows, etc.
+      buffer = (buffer + e.key.toLowerCase()).slice(-MAGIC_WORD.length);
+      if (buffer === MAGIC_WORD) {
+        setDown(true);
+        try {
+          localStorage.setItem(STORAGE_KEY, "1");
+        } catch {
+          // Nothing to persist to — the wall still goes down for now.
+        }
+      }
+    };
+
+    const clearBuffer = () => {
+      buffer = "";
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    const interval = setInterval(clearBuffer, BUFFER_CLEAR_MS);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      clearInterval(interval);
+    };
+  }, [down]);
+
   // Lock scrolling on the real page underneath while this overlay is up.
   useEffect(() => {
+    if (down) return;
     const html = document.documentElement;
     const body = document.body;
     const prevHtmlOverflow = html.style.overflow;
@@ -30,7 +86,9 @@ export default function UnderConstructionOverlay() {
       html.style.overflow = prevHtmlOverflow;
       body.style.overflow = prevBodyOverflow;
     };
-  }, []);
+  }, [down]);
+
+  if (down) return null;
 
   return (
     <div
