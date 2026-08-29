@@ -7,18 +7,26 @@
 // untouched) as a full-screen, non-scrollable cover so there is no way to
 // see or reach the real site while this is up.
 //
-// Typing the word "magic" anywhere on the page (no textbox, nothing to
-// click) takes the wall down. There's no visible input: an invisible
-// buffer just watches keystrokes and clears itself every 5 seconds, so
-// "magic" has to be typed within one 5-second window to register. Once
-// it's been typed, the wall stays down on this browser (remembered in
-// localStorage) until this file is removed for real.
+// Two ways past it, neither with anything visible to find:
+//
+//  - Keyboard: typing the word "magic" anywhere on the page (no textbox,
+//    nothing to click). An invisible buffer watches keystrokes and clears
+//    itself every 5 seconds, so "magic" has to be typed within one
+//    5-second window to register.
+//  - Touch: tapping the right side of the screen twice, the left side
+//    twice, the right side twice, then the left side twice (8 taps,
+//    R R L L R R L L). Same idea — an invisible buffer of which side
+//    was tapped, clearing itself every 5 seconds.
+//
+// Either one takes the wall down, and once it's down it stays down on
+// this browser (remembered in localStorage) until this file is removed
+// for real.
 //
 // To go live again for everyone: delete this file and remove the two
 // lines in app/layout.tsx that import and render it. That's the entire
 // rollback.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const BG = "#0a0505"; // same base background as the live site
 const TEXT = "#f0e6d2"; // same warm parchment text color
@@ -26,11 +34,22 @@ const TEXT_MUTED = "#8a7a6a";
 const ACCENT = "#c9a961"; // same muted antique gold accent
 
 const MAGIC_WORD = "magic";
-const BUFFER_CLEAR_MS = 5000;
+const KEY_BUFFER_CLEAR_MS = 5000;
+const TAP_SEQUENCE = ["R", "R", "L", "L", "R", "R", "L", "L"] as const;
+const TAP_BUFFER_CLEAR_MS = 5000;
 const STORAGE_KEY = "wall-down";
 
 export default function UnderConstructionOverlay() {
   const [down, setDown] = useState(false);
+
+  const unlock = () => {
+    setDown(true);
+    try {
+      localStorage.setItem(STORAGE_KEY, "1");
+    } catch {
+      // Nothing to persist to — the wall still goes down for now.
+    }
+  };
 
   // See if a previous visit already said the magic word.
   useEffect(() => {
@@ -51,14 +70,7 @@ export default function UnderConstructionOverlay() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key.length !== 1) return; // ignore Shift, Enter, arrows, etc.
       buffer = (buffer + e.key.toLowerCase()).slice(-MAGIC_WORD.length);
-      if (buffer === MAGIC_WORD) {
-        setDown(true);
-        try {
-          localStorage.setItem(STORAGE_KEY, "1");
-        } catch {
-          // Nothing to persist to — the wall still goes down for now.
-        }
-      }
+      if (buffer === MAGIC_WORD) unlock();
     };
 
     const clearBuffer = () => {
@@ -66,12 +78,38 @@ export default function UnderConstructionOverlay() {
     };
 
     window.addEventListener("keydown", onKeyDown);
-    const interval = setInterval(clearBuffer, BUFFER_CLEAR_MS);
+    const interval = setInterval(clearBuffer, KEY_BUFFER_CLEAR_MS);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       clearInterval(interval);
     };
   }, [down]);
+
+  // Invisible tap buffer for mobile: which side of the screen ("L"/"R")
+  // was last tapped, up to the length of TAP_SEQUENCE, clearing itself
+  // every 5 seconds the same way the keyboard buffer does.
+  const tapBufferRef = useRef<string[]>([]);
+  useEffect(() => {
+    if (down) return;
+    const interval = setInterval(() => {
+      tapBufferRef.current = [];
+    }, TAP_BUFFER_CLEAR_MS);
+    return () => clearInterval(interval);
+  }, [down]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const side = touch.clientX < window.innerWidth / 2 ? "L" : "R";
+    const next = [...tapBufferRef.current, side].slice(-TAP_SEQUENCE.length);
+    tapBufferRef.current = next;
+    if (
+      next.length === TAP_SEQUENCE.length &&
+      next.every((s, i) => s === TAP_SEQUENCE[i])
+    ) {
+      unlock();
+    }
+  };
 
   // Lock scrolling on the real page underneath while this overlay is up.
   useEffect(() => {
@@ -94,6 +132,7 @@ export default function UnderConstructionOverlay() {
     <div
       role="alert"
       aria-live="polite"
+      onTouchStart={handleTouchStart}
       style={{
         position: "fixed",
         inset: 0,
