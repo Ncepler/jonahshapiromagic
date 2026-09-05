@@ -13,10 +13,8 @@ export const siteConfig = {
   // unreplaced value makes the route refuse to pretend it delivered.
   bookingEmail: "jonahshapiromagic@gmail.com",
   // Where the footer's "Site by vilas.studio" credit links to. The visible
-  // text is always "vilas.studio" and isn't derived from this — vilas.studio
-  // isn't a registered domain yet, so linking the name to itself would be a
-  // dead link. Point this at the real domain once it exists.
-  studioUrl: "https://anotherseason.org",
+  // text is always "vilas.studio" and isn't derived from this.
+  studioUrl: "https://vilas.studio",
 };
 
 // ── Display fallbacks ───────────────────────────────────────────────────────
