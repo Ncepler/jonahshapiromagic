@@ -14,7 +14,7 @@
 // motion — see the fallback in MagicianCursor below.
 
 import { motion, useMotionValue, useReducedMotion, type MotionValue } from "motion/react";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useCanHover } from "@/lib/hooks";
 
 const WAND_CAP = "#f5f5f0";
@@ -240,9 +240,17 @@ export function MagicianCursor({ children }: { children: ReactNode }) {
   // `cursor: none` rule below is part of the effect, so it can't outlive it.
   const reduced = useReducedMotion();
   const active = canHover && !reduced;
+  const [inside, setInside] = useState(false);
   const x = useMotionValue(-100);
   const y = useMotionValue(-100);
 
+  // Tracking on `window` and rendering the wand with `position: fixed` both
+  // reach the whole viewport, not just this wrapper's box — fixed elements
+  // aren't clipped by an ancestor's overflow. So the effect is only ever
+  // mounted here, but it still has to be told, via plain pointerenter/leave
+  // on the wrapper, when the pointer is actually over the trick section
+  // before it's allowed to show: otherwise it follows the mouse everywhere
+  // on the page.
   useEffect(() => {
     if (!active) return;
     const onMove = (e: PointerEvent) => {
@@ -258,42 +266,50 @@ export function MagicianCursor({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="jonah-wand-cursor-scope relative">
+    <div
+      className={inside ? "jonah-wand-cursor-scope relative" : "relative"}
+      onPointerEnter={() => setInside(true)}
+      onPointerLeave={() => setInside(false)}
+    >
       {/* Buttons, links, inputs, and selects all carry their own explicit
           `cursor: pointer/text/auto` from the browser's UA stylesheet — an
           element's own cursor always wins over an inherited one, so setting
           `cursor: none` up here on the wrapper alone gets overridden the
           moment the pointer reaches anything clickable. This !important
           rule reaches every descendant so the system cursor can't come
-          back anywhere on the page. */}
-      <style>{`
-        .jonah-wand-cursor-scope,
-        .jonah-wand-cursor-scope * {
-          cursor: none !important;
-        }
-      `}</style>
-      <CursorSparks x={x} y={y} />
-      <motion.div
-        aria-hidden
-        className="pointer-events-none fixed left-0 top-0 z-[999]"
-        style={{ x, y }}
-      >
-        {/* pull the box back by the rotated tip offset, so the tip (not the
-            box) lands on the pointer */}
-        <div style={{ transform: `translate(${-TIP_OFFSET.x}px, ${-TIP_OFFSET.y}px)` }}>
-          {/* rotate the wand itself around its own center */}
-          <div
-            style={{
-              width: WAND_LEN,
-              height: WAND_THICK,
-              transform: `rotate(${WAND_ANGLE_DEG}deg)`,
-              transformOrigin: "center",
-            }}
-          >
-            <WandIcon />
+          back anywhere inside the section. */}
+      {inside && (
+        <style>{`
+          .jonah-wand-cursor-scope,
+          .jonah-wand-cursor-scope * {
+            cursor: none !important;
+          }
+        `}</style>
+      )}
+      {inside && <CursorSparks x={x} y={y} />}
+      {inside && (
+        <motion.div
+          aria-hidden
+          className="pointer-events-none fixed left-0 top-0 z-[999]"
+          style={{ x, y }}
+        >
+          {/* pull the box back by the rotated tip offset, so the tip (not the
+              box) lands on the pointer */}
+          <div style={{ transform: `translate(${-TIP_OFFSET.x}px, ${-TIP_OFFSET.y}px)` }}>
+            {/* rotate the wand itself around its own center */}
+            <div
+              style={{
+                width: WAND_LEN,
+                height: WAND_THICK,
+                transform: `rotate(${WAND_ANGLE_DEG}deg)`,
+                transformOrigin: "center",
+              }}
+            >
+              <WandIcon />
+            </div>
           </div>
-        </div>
-      </motion.div>
+        </motion.div>
+      )}
       {children}
     </div>
   );

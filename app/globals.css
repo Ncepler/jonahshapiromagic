@@ -34,3 +34,47 @@ body {
      system sans and reflowing. */
   font-family: var(--font-body), "EB Garamond", Georgia, "Times New Roman", serif;
 }
+
+/* ── Curtain lift (see app/CurtainLift.tsx) ──────────────────────────────
+   The sheet covers the whole hero while it plays; the wordmark sits behind
+   the portrait at rest, so these two rules are everything that has to be
+   true before any JavaScript runs — if the script never executes (or JS is
+   off), [data-curtain-sheet] simply never exists, and the wordmark is a
+   normal part of the (also static) hero layout. */
+[data-curtain-sheet] {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  will-change: transform;
+}
+[data-curtain-mark] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-family: var(--font-hero);
+  color: #f0e6d2;
+  text-transform: uppercase;
+  font-size: clamp(2.2rem, 8.5vw, 5.5rem);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  opacity: 0.9;
+  will-change: transform, opacity;
+}
+
+/* Text that rises out of an invisible edge — the hero's tagline/CTA lines,
+   masked so the rise reads as emerging rather than translating across
+   visible content. Reduced motion never applies this transform in the
+   first place (see useCurtainLift), so there's nothing to override here. */
+.kp-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+}
+.kp-mask-in {
+  display: inline-block;
+  will-change: transform;
+}
